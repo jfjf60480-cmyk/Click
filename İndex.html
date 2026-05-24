@@ -1,0 +1,386 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kozmik Kristal - Ultimate PWA Clicker</title>
+    <!-- Tailwind CSS ve FontAwesome ikonları -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;600;700&display=swap');
+        
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: radial-gradient(circle at center, #080916 0%, #020306 100%);
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+        
+        .orbitron {
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        /* Kristal Parlama */
+        .crystal-glow {
+            filter: drop-shadow(0 0 30px rgba(168, 85, 247, 0.6));
+            transition: transform 0.05s ease;
+        }
+
+        #stars {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Uçan Sayı */
+        .floating-num {
+            position: absolute;
+            pointer-events: none;
+            animation: floatUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            z-index: 50;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) scale(1.3);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(-110px) scale(0.8);
+                opacity: 0;
+            }
+        }
+
+        /* Kozmik Ripple */
+        .cosmic-ripple {
+            position: fixed;
+            pointer-events: none;
+            border: 3px solid rgba(192, 132, 252, 0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            animation: rip 0.45s cubic-bezier(0.1, 0.8, 0.3, 1) forwards;
+            z-index: 5;
+            box-shadow: 0 0 25px rgba(192, 132, 252, 0.6);
+        }
+
+        @keyframes rip {
+            0% {
+                width: 0px;
+                height: 0px;
+                opacity: 1;
+            }
+            100% {
+                width: 220px;
+                height: 220px;
+                opacity: 0;
+            }
+        }
+
+        .panel-glass {
+            background: rgba(10, 14, 30, 0.85);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        /* Çark Dönüşü */
+        .wheel-spin {
+            transition: transform 4s cubic-bezier(0.15, 0.85, 0.35, 1.02);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(10, 15, 30, 0.3);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #8b5cf6;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body class="text-gray-100 min-h-screen flex flex-col justify-between relative select-none">
+
+    <!-- Yıldız Arka Planı için Canvas -->
+    <canvas id="stars"></canvas>
+    <canvas id="particles" class="fixed inset-0 pointer-events-none z-40"></canvas>
+
+    <!-- ÜST BİLGİ ÇUBUĞU -->
+    <header class="relative z-10 w-full panel-glass border-b border-purple-900/40 px-4 py-3 flex justify-between items-center gap-2">
+        <div class="flex items-center gap-2">
+            <div class="bg-purple-600/30 p-2 rounded-lg border border-purple-500/50">
+                <i class="fa-solid fa-shuttle-space text-purple-400 text-xl animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="orbitron text-sm md:text-lg font-black tracking-wider bg-gradient-to-r from-purple-400 via-pink-400 to-amber-400 bg-clip-text text-transparent">KOZMİK KRİSTAL</h1>
+                <p class="text-[9px] text-purple-300/80 uppercase tracking-widest font-bold">ULTRALIGHT PWA V3</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- PWA Yükleme Butonu (Sadece destekleyen mobil/masaüstü cihazlarda görünür) -->
+            <button id="pwa-install-btn" class="hidden bg-gradient-to-r from-emerald-600 to-teal-600 border border-emerald-400/40 text-white font-bold text-xs px-2.5 py-1.5 rounded-lg shadow animate-pulse z-20">
+                <i class="fa-solid fa-download mr-1"></i> Yükle
+            </button>
+
+            <!-- Şans Çarkı Butonu -->
+            <button id="wheel-open-btn" class="bg-gradient-to-r from-amber-500 to-purple-600 border border-amber-400/30 text-white font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-md z-20 flex items-center gap-1">
+                🎡 <span id="wheel-timer">Çark Hazır!</span>
+            </button>
+
+            <div class="text-right ml-1">
+                <p class="text-[9px] text-gray-400 uppercase">Saniye Başına</p>
+                <p id="eps-display" class="orbitron text-xs md:text-sm font-bold text-emerald-400">0.0</p>
+            </div>
+
+            <div class="bg-purple-950/60 border border-purple-500/40 px-2 py-0.5 rounded text-center">
+                <p class="text-[8px] text-purple-300 uppercase font-bold">Çarpan</p>
+                <p id="prestige-multiplier-display" class="orbitron text-xs font-black text-yellow-400">1.0x</p>
+            </div>
+
+            <button id="mute-btn" class="bg-slate-800/80 p-1.5 rounded-full border border-slate-700 transition active:scale-90 h-8 w-8 flex items-center justify-center">
+                <i id="mute-icon" class="fa-solid fa-volume-high text-purple-400 text-xs"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- ANA OYUN ALANI -->
+    <main class="relative z-10 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-4 p-4 max-w-7xl w-full mx-auto">
+        
+        <!-- SOL PANEL: KRİSTAL, SKOR VE AKTİF ETKİLER -->
+        <div class="lg:col-span-6 flex flex-col justify-center items-center relative min-h-[220px] md:min-h-[350px]">
+            
+            <!-- Kozmik Enerji Sayacı -->
+            <div class="text-center mb-2 select-none">
+                <p class="text-[10px] uppercase tracking-widest text-purple-300/70 mb-0.5">Toplam Kozmik Enerji</p>
+                <div class="flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-bolt text-amber-400 text-xl md:text-2xl animate-bounce"></i>
+                    <span id="energy-counter" class="orbitron text-3xl md:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-300 drop-shadow-lg">0</span>
+                </div>
+                <p class="text-xs text-purple-400 mt-1" id="click-power-display">Tıklama Gücü: +1 Enerji</p>
+                
+                <!-- Aktif Güçlendirici Sayaçları -->
+                <div class="flex justify-center gap-2 mt-2" id="active-buffs-container">
+                    <!-- Dinamik Güçlendiriciler Buraya Gelecek -->
+                </div>
+            </div>
+
+            <!-- Tıklanabilir Büyük Kristal -->
+            <div class="relative flex items-center justify-center my-1 pointer-events-none" id="crystal-container">
+                <div class="absolute w-36 h-36 md:w-52 md:h-52 bg-purple-600/20 rounded-full blur-3xl animate-pulse"></div>
+                
+                <svg id="main-crystal" class="w-32 h-32 md:w-48 md:h-48 crystal-glow select-none transition-transform" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="crystalGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#d946ef" />
+                            <stop offset="40%" stop-color="#a855f7" />
+                            <stop offset="100%" stop-color="#4c1d95" />
+                        </linearGradient>
+                        <linearGradient id="facetGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                            <stop offset="0%" stop-color="#fdf4ff" />
+                            <stop offset="100%" stop-color="#c084fc" />
+                        </linearGradient>
+                    </defs>
+                    <polygon points="50,5 85,30 85,70 50,95 15,70 15,30" fill="url(#crystalGrad)" />
+                    <polygon points="50,5 50,50 15,30" fill="url(#facetGrad)" opacity="0.65" />
+                    <polygon points="50,5 85,30 50,50" fill="#fdf4ff" opacity="0.4" />
+                    <polygon points="50,50 85,70 50,95" fill="#3b0764" opacity="0.5" />
+                    <polygon points="15,70 50,50 50,95" fill="url(#facetGrad)" opacity="0.3" />
+                </svg>
+            </div>
+
+            <!-- PRESTİJ BUTONU -->
+            <button id="prestige-trigger-btn" class="mt-4 px-4 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 border border-purple-400/40 text-white font-black text-xs rounded-xl shadow-lg hover:scale-105 active:scale-95 transition-all hidden z-20 animate-pulse">
+                ⭐ KOZMİK SIFIRLAMA (+2x KATLAYICI!)
+            </button>
+
+            <!-- Göktaşı Bonusu -->
+            <button id="meteor-bonus" class="hidden absolute bg-gradient-to-r from-amber-500 via-red-500 to-yellow-500 text-white orbitron font-bold text-[10px] px-3 py-2 rounded-full border border-amber-300 shadow-lg shadow-red-500/50 hover:scale-110 active:scale-95 transition duration-200 animate-bounce z-40">
+                ☄️ KOZMİK FIRTINA! DOKUN!
+            </button>
+            
+        </div>
+
+        <!-- SAĞ PANEL: MARKET VE SİSTEMLER -->
+        <div class="lg:col-span-6 flex flex-col gap-2.5">
+            
+            <!-- ALIM MİKTARI SEÇİCİSİ -->
+            <div class="panel-glass p-2 rounded-xl flex items-center justify-between gap-1 border border-purple-500/10">
+                <span class="text-xs text-purple-300 font-bold pl-2">Alış Miktarı:</span>
+                <div class="flex gap-1 flex-grow justify-end" id="buy-multiplier-container">
+                    <button data-mult="1" class="mult-btn px-2 py-1 bg-purple-600 text-white font-bold text-xs rounded-lg transition active:scale-90">1X</button>
+                    <button data-mult="5" class="mult-btn px-2 py-1 bg-slate-800 text-gray-400 font-bold text-xs rounded-lg transition active:scale-90">5X</button>
+                    <button data-mult="10" class="mult-btn px-2 py-1 bg-slate-800 text-gray-400 font-bold text-xs rounded-lg transition active:scale-90">10X</button>
+                    <button data-mult="25" class="mult-btn px-2 py-1 bg-slate-800 text-gray-400 font-bold text-xs rounded-lg transition active:scale-90">25X</button>
+                    <button data-mult="max" class="mult-btn px-2 py-1 bg-slate-800 text-gray-400 font-bold text-xs rounded-lg transition active:scale-90">MAKS</button>
+                </div>
+            </div>
+
+            <!-- Sekmeler -->
+            <div class="flex bg-slate-900/80 p-1 rounded-xl border border-purple-900/20">
+                <button id="tab-upgrades" class="flex-1 text-center py-2 rounded-lg font-bold text-xs bg-purple-600 text-white transition active:scale-95">
+                    ⚙️ Sistemler (12)
+                </button>
+                <button id="tab-achievements" class="flex-1 text-center py-2 rounded-lg font-bold text-xs text-gray-400 hover:text-white transition active:scale-95">
+                    🏆 Başarımlar
+                </button>
+            </div>
+
+            <!-- 12 Farklı Geliştirme Sistemi -->
+            <div id="upgrades-panel" class="flex flex-col gap-2 overflow-y-auto max-h-[240px] md:max-h-[420px] pr-1 z-20">
+                <!-- Dinamik Geliştirme Kartları -->
+            </div>
+
+            <div id="achievements-panel" class="hidden flex flex-col gap-2 overflow-y-auto max-h-[240px] md:max-h-[420px] pr-1 z-20">
+                <!-- Başarımlar -->
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- KOZMİK ŞANS ÇARKI MODALI -->
+    <div id="wheel-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm px-4 hidden">
+        <div class="bg-slate-900 border border-purple-500/60 p-5 rounded-2xl max-w-sm w-full text-center shadow-2xl relative">
+            <button id="wheel-close-btn" class="absolute top-3 right-3 text-gray-400 hover:text-white text-lg"><i class="fa-solid fa-xmark"></i></button>
+            <p class="orbitron font-bold text-amber-400 text-md mb-1">🎡 YILDIZ TOZU RULETİ</p>
+            <p class="text-[10px] text-gray-400 mb-4">Madenleriniz için muazzam güçlendiriciler kazanın!</p>
+            
+            <!-- Çark Görseli (Basit CSS/HTML Tasarımı) -->
+            <div class="relative w-48 h-48 mx-auto my-3 flex items-center justify-center">
+                <!-- Sabit İşaretçi (Yukarıda) -->
+                <div class="absolute -top-1 z-20 text-red-500 text-2xl">▼</div>
+                <div id="fortune-wheel" class="w-44 h-44 rounded-full border-4 border-amber-400/80 bg-gradient-to-tr from-purple-900 to-indigo-950 wheel-spin relative overflow-hidden flex items-center justify-center shadow-lg">
+                    <!-- Çark Segment Çizgileri & İkonlar -->
+                    <div class="absolute inset-0 flex items-center justify-center text-[10px] font-bold">
+                        <span class="absolute transform translate-y-[-60px] text-amber-300">☄️ 100K En.</span>
+                        <span class="absolute transform rotate-60 translate-y-[-60px] text-green-400">⚡ 3x Tık</span>
+                        <span class="absolute transform rotate-120 translate-y-[-60px] text-blue-300">🤖 2x Oto</span>
+                        <span class="absolute transform rotate-180 translate-y-[-60px] text-red-500">💀 Bos</span>
+                        <span class="absolute transform rotate-240 translate-y-[-60px] text-amber-300">☄️ 500K En.</span>
+                        <span class="absolute transform rotate-300 translate-y-[-60px] text-green-400">⚡ 5x Tık</span>
+                    </div>
+                    <!-- Çark Merkezi -->
+                    <div class="absolute w-8 h-8 bg-amber-400 rounded-full border border-slate-900 shadow z-10"></div>
+                </div>
+            </div>
+
+            <button id="spin-btn" class="w-full bg-gradient-to-r from-amber-500 to-red-500 hover:from-amber-600 hover:to-red-600 text-white font-bold py-2.5 rounded-xl text-xs transition active:scale-95 shadow-lg shadow-red-500/20">
+                ÇARKI DÖNDÜR
+            </button>
+        </div>
+    </div>
+
+    <!-- SİZ YOKKEN ÇEVRİMDIŞI KAZANÇ BALONU -->
+    <div id="offline-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm px-4 hidden">
+        <div class="bg-slate-900 border border-green-500/50 p-6 rounded-2xl max-w-sm w-full text-center shadow-2xl">
+            <div class="text-green-400 text-4xl mb-2 animate-bounce">🛸</div>
+            <p class="orbitron font-bold text-green-400 text-lg mb-1">HOŞ GELDİNİZ!</p>
+            <p class="text-xs text-gray-300 mb-4">Siz uzay üssünüzden uzaktayken madencileriniz çalışmaya devam etti!</p>
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800 mb-5">
+                <p class="text-[10px] text-gray-500 uppercase">Toplanan Enerji</p>
+                <p id="offline-earned-amount" class="orbitron text-2xl font-black text-emerald-400">+0</p>
+                <p id="offline-time-text" class="text-[10px] text-purple-300 mt-1">Süre: 0s 0dk</p>
+            </div>
+            <button id="offline-claim-btn" class="w-full bg-green-600 hover:bg-green-500 active:scale-95 text-white py-2 rounded-xl font-bold text-xs transition">
+                ENERJİYİ DEPOYA AKTAR
+            </button>
+        </div>
+    </div>
+
+    <!-- ALT BİLGİ -->
+    <footer class="relative z-10 w-full panel-glass border-t border-purple-900/30 px-4 py-3 flex justify-between items-center text-[10px] text-gray-400">
+        <div>
+            Kozmik Rütbe: <span class="text-purple-400 font-bold animate-pulse" id="player-rank">Er</span>
+        </div>
+        <div class="flex gap-4">
+            <button id="save-btn" class="hover:text-white p-1 transition active:scale-90"><i class="fa-solid fa-floppy-disk mr-1"></i> Kaydet</button>
+            <button id="reset-btn" class="hover:text-red-400 p-1 transition active:scale-90"><i class="fa-solid fa-rotate mr-1"></i> Manuel Sıfırla</button>
+        </div>
+    </footer>
+
+    <!-- BAŞARI BİLDİRİM TOASTU -->
+    <div id="toast" class="fixed bottom-16 left-4 right-4 md:left-6 md:right-auto z-50 bg-slate-900 border border-emerald-500 text-emerald-300 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 transform translate-y-32 opacity-0 transition-all duration-300">
+        <div class="bg-emerald-500/20 p-2 rounded-lg">
+            <i class="fa-solid fa-trophy text-emerald-400 text-lg animate-bounce"></i>
+        </div>
+        <div>
+            <p class="text-xs text-gray-400 font-semibold">Başarım Kilidi Açıldı!</p>
+            <p id="toast-text" class="font-bold text-xs">İlk Dokunuş</p>
+        </div>
+    </div>
+
+    <!-- DİNAMİK PWA MANIFEST VE SERVICE WORKER OLUŞTURMA -->
+    <script>
+        // Inline PWA Web Manifest oluştur
+        const manifest = {
+            "name": "Kozmik Kristal Tıklama Oyunu",
+            "short_name": "KozmikKristal",
+            "start_url": ".",
+            "display": "standalone",
+            "orientation": "portrait",
+            "background_color": "#020306",
+            "theme_color": "#8b5cf6",
+            "icons": [
+                {
+                    "src": "https://cdn-icons-png.flaticon.com/512/3594/3594110.png",
+                    "sizes": "192x192",
+                    "type": "image/png"
+                },
+                {
+                    "src": "https://cdn-icons-png.flaticon.com/512/3594/3594110.png",
+                    "sizes": "512x512",
+                    "type": "image/png"
+                }
+            ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+        const manifestURL = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.createElement('link');
+        manifestLink.rel = 'manifest';
+        manifestLink.href = manifestURL;
+        document.head.appendChild(manifestLink);
+
+        // Dinamik Service Worker Kaydı (Çevrimdışı destek için)
+        if ('serviceWorker' in navigator) {
+            const swCode = `
+                const CACHE_NAME = 'kosmik-v3';
+                self.addEventListener('install', e => {
+                    e.waitUntil(
+                        caches.open(CACHE_NAME).then(cache => {
+                            return cache.addAll([
+                                '.',
+                                'https://cdn.tailwindcss.com',
+                                'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css'
+                            ]);
+                        })
+                    );
+                });
+                self.addEventListener('fetch', e => {
+                    e.respondWith(
+                        caches.match(e.request).then(response => {
+                            return response || fetch(e.request);
+                        })
+                    );
+                });
+            `;
+            const swBlob = new Blob([swCode], {type: 'application/javascript'});
+            const swURL = URL.createObjectURL(swBlob);
+            navigator.serviceWorker.register(swURL).catch(err => console.log("SW Kayıt hatası (Normal önizleme modunda beklenebilir): ", err));
+        }
+
+        // PWA Kurulum Butonu Mantığı
+        let deferredPrompt;
+        const pwaInstallBtn = document.getElementById('pwa-install-btn');
+
+        window.addEventListener('beforeinstallprompt',
